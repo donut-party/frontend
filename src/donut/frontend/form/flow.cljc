@@ -359,6 +359,11 @@
 ;; TODO spec set of possible actions
 
 (defn form-event-defaults
+  "Sync options every form submission starts with: donut's default sync
+  handlers plus the form's success/fail handlers. The caller's sync event is
+  composed over these, so a plain `::dfe/on {:success [[::x]]}` REPLACES them
+  (the response is never applied and the form never records success); use
+  `::dfe/on {:success (dc/into [[::x]])}` to run `::x` after them."
   [form-config]
   (dc/compose
    dsf/default-callbacks

@@ -7,10 +7,11 @@ on:
   workflow_dispatch:
 
 jobs:
-  # frontend has no clj test suite (no :test alias), only cljs tests.
+  # clj tests (`clojure -X:test`) cover the cljc namespaces; cljs tests run
+  # via `clojure -X:test-cljs`.
   ci:
     uses: donut-party/shared-workflows/.github/workflows/clojure-lib.yml@v1
     secrets: inherit
     with:
       test-cljs: true
-      test-clj: false
+      test-clj: true

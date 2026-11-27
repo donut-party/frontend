@@ -2,7 +2,22 @@
   "Sync provides tools for syncing data across nodes, and for tracking
   the state of sync requests.
 
-  The term 'sync' is used instead of AJAX"
+  The term 'sync' is used instead of AJAX
+
+  WARNING: `::dfe/on` handlers REPLACE the defaults unless you wrap them with
+  `dc/into`. A sync's `::dfe/on` is composed over `default-handlers` with
+  donut.compose, so a plain vector wins outright:
+
+      ;; the response is never applied to the db: ::default-sync-success is gone
+      [::get {::req {...} ::dfe/on {:success [[::my-event]]}}]
+
+      ;; runs ::default-sync-success (applies the response), then ::my-event
+      [::get {::req {...} ::dfe/on {:success (dc/into [[::my-event]])}}]
+
+  Replacing is deliberate when you handle the response yourself; include
+  `[::default-sync-success]` in the vector if you still want it applied (see
+  donut.frontend.entity.flow). The same holds for `*sync-form`, where a plain
+  vector also drops the form's own success/fail handlers."
   (:require
    [cognitect.anomalies :as anom]
    [donut.compose :as dc]
@@ -191,6 +206,9 @@
 ;;-----------------------
 
 (def default-handlers
+  "The `::dfe/on` handlers every sync starts with. A sync's own `::dfe/on`
+  values replace these unless wrapped with `dc/into` (appends) or another
+  donut.compose combinator; see the ns docstring."
   {:success           [[::default-sync-success]]
    :fail              [[::default-sync-fail]]
    ::anom/unavailable [[::default-sync-unavailable]]})

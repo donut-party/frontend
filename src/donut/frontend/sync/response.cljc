@@ -20,6 +20,23 @@
       2-vectors, with the first element identifying the _segment type_. This
       allows a response to contain mixed data. Each segment is handled by
       `apply-sync-segment`, a multimethod that dispatches on segment type.
+
+   Built-in segments:
+
+   - `[:entities [ent-type id-key ents]]` adds each ent, replacing any ent with
+     the same id. Ents already in the db and absent from `ents` stay.
+   - `[:replace-entities [ent-type id-key ents where]]` says \"`ents` are all
+     the `ent-type` ents matching `where`\": it first removes every cached
+     `ent-type` ent whose attrs equal all of `where`'s (a map of attr to
+     value), then adds `ents`. Use it for a collection that can shrink, e.g.
+     `[:replace-entities [:option :options/id opts {:options/decision_id 7}]]`
+     drops options of decision 7 that the backend no longer returns (an empty
+     `ents` clears them all). Without `where`, `ents` replaces the whole
+     `ent-type` collection.
+   - `[:delete-entities [ent-type id-key ents]]` removes each ent by id.
+   - `[:delete-routed-entity]` removes the ent named by the request's route
+     params.
+   - `[:auth auth-map]` stores auth data.
   "
   (:require
    [donut.frontend.path :as p]
@@ -52,6 +69,15 @@
           db
           ents))
 
+(defn delete-ents-where
+  "Removes every `ent-type` ent whose attrs equal all of `where`'s, a map of attr
+  to value. An empty `where` removes every `ent-type` ent."
+  [db ent-type where]
+  (let [matches? (fn [ent] (every? (fn [[k v]] (= v (get ent k))) where))]
+    (update-in db
+               (p/path :entity [ent-type])
+               (fn [ents] (into {} (remove (fn [[_ ent]] (matches? ent))) ents)))))
+
 (defn handle-sync-response-data-dispatch-fn
   [response-data]
   (let [v? (vector? response-data)
@@ -76,6 +102,12 @@
 (defmethod apply-sync-segment :entities
   [db _sync-lifecycle [_ [ent-type id-key ents]]]
   (replace-ents db ent-type id-key ents))
+
+(defmethod apply-sync-segment :replace-entities
+  [db _sync-lifecycle [_ [ent-type id-key ents where]]]
+  (-> db
+      (delete-ents-where ent-type where)
+      (replace-ents ent-type id-key ents)))
 
 (defmethod apply-sync-segment :delete-entities
   [db _sync-lifecycle [_ [ent-type id-key ents]]]

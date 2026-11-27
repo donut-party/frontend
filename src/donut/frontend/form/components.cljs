@@ -26,6 +26,11 @@
       (on-submit-handler e))))
 
 (defn sync-form
+  "Submits the form. `sync-opts` is composed over the form's defaults, so
+  `::dfe/on` handlers must be wrapped with `dc/into` to run after them:
+  `{::dfe/on {:success (dc/into [[::x]])}}`. A plain vector replaces donut's
+  default success handler and the response is never applied. See
+  `donut.frontend.form.flow/form-event-defaults`."
   [form-config & [sync-opts]]
   (when-not (:donut.form/prevent-submit? sync-opts)
     (rf/dispatch [::dff/sync-form (assoc form-config ::dff/sync-event sync-opts)])))
